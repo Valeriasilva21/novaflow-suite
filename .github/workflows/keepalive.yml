@@ -1,0 +1,33 @@
+name: Mantener activa la base
+
+# El plan gratuito de Supabase pausa los proyectos sin actividad (aprox. 7 días).
+# Esta tarea hace una lectura mínima cada 2 días; no modifica nada.
+# Si falla (p. ej. el proyecto ya está en pausa), la ejecución queda en rojo.
+on:
+  schedule:
+    - cron: '17 9 */2 * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Leer una fila de cada tabla
+        env:
+          SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          SUPABASE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          # Los registros de un repo público son públicos: solo se muestra el código HTTP, nunca datos
+          for table in members projects integrations allocations comments; do
+            code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 30 \
+              --retry 4 --retry-delay 15 --retry-all-errors --fail \
+              -H "apikey: $SUPABASE_KEY" \
+              "${SUPABASE_URL%/}/rest/v1/$table?select=id&limit=1") || {
+              echo "::error::Supabase no responde (HTTP $code). Revisa si el proyecto está en pausa: https://supabase.com/dashboard"
+              exit 1
+            }
+            echo "$table: HTTP $code"
+          done

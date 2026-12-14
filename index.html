@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <script>
+      // Aplica el tema guardado antes de pintar (evita el destello claro al usar Dark Glass)
+      try {
+        if (JSON.parse(localStorage.getItem('hub:theme')) === 'dark') document.documentElement.classList.add('dark')
+      } catch (e) {}
+    </script>
+    <title>novaFlow · SAP Integration & Workload Hub</title>
+    <meta name="description" content="novaFlow by Weinnova — SAP Integration & Workload Hub: cargabilidad, avance y bloqueos del equipo de Integraciones SAP." />
+    <meta name="application-name" content="novaFlow" />
+    <meta name="theme-color" content="#4F46E5" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>

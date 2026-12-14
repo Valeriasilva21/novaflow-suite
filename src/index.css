@@ -1,0 +1,251 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+ * Tema "Light Glass": superficies de cristal claro sobre un lienzo luminoso.
+ * Los colores viven como variables para que Tailwind los use con opacidad (bg-blue-600/20, etc.).
+ * `red` usa la escala rose (sobrecarga y bloqueos en tono pastel, no rojo chillón).
+ */
+@layer base {
+  :root {
+    --slate-50: 248 250 252;
+    --slate-100: 241 245 249;
+    --slate-200: 226 232 240;
+    --slate-300: 203 213 225;
+    --slate-400: 148 163 184;
+    --slate-500: 100 116 139;
+    --slate-600: 71 85 105;
+    --slate-700: 51 65 85;
+    --slate-800: 30 41 59;
+    --slate-900: 15 23 42;
+    --blue-50: 239 246 255;
+    --blue-100: 219 234 254;
+    --blue-200: 191 219 254;
+    --blue-300: 147 197 253;
+    --blue-400: 96 165 250;
+    --blue-500: 59 130 246;
+    --blue-600: 37 99 235;
+    --blue-700: 29 78 216;
+    --blue-800: 30 64 175;
+    --blue-900: 30 58 138;
+    --emerald-50: 236 253 245;
+    --emerald-100: 209 250 229;
+    --emerald-200: 167 243 208;
+    --emerald-300: 110 231 183;
+    --emerald-400: 52 211 153;
+    --emerald-500: 16 185 129;
+    --emerald-600: 5 150 105;
+    --emerald-700: 4 120 87;
+    --emerald-800: 6 95 70;
+    --emerald-900: 6 78 59;
+    --amber-50: 255 251 235;
+    --amber-100: 254 243 199;
+    --amber-200: 253 230 138;
+    --amber-300: 252 211 77;
+    --amber-400: 251 191 36;
+    --amber-500: 245 158 11;
+    --amber-600: 217 119 6;
+    --amber-700: 180 83 9;
+    --amber-800: 146 64 14;
+    --amber-900: 120 53 15;
+    --red-50: 255 241 242;
+    --red-100: 255 228 230;
+    --red-200: 254 205 211;
+    --red-300: 253 164 175;
+    --red-400: 251 113 133;
+    --red-500: 244 63 94;
+    --red-600: 225 29 72;
+    --red-700: 190 18 60;
+    --red-800: 159 18 57;
+    --red-900: 136 19 55;
+    --surface: 255 255 255;
+    --ink: 15 23 42;
+    --glass: 255 255 255;
+    --edge: 255 255 255;
+    --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    --glass-shadow: 0 8px 30px rgb(15 23 42 / 0.04), 0 1px 2px rgb(15 23 42 / 0.03);
+    --glass-shadow-hover: 0 14px 40px rgb(15 23 42 / 0.08), 0 2px 4px rgb(15 23 42 / 0.04);
+    color-scheme: light;
+  }
+  /* Dark Glass: se activa con la clase .dark en <html> */
+  :root.dark {
+    --slate-50: 9 13 22;
+    --slate-100: 30 41 59;
+    --slate-200: 51 65 85;
+    --slate-300: 71 85 105;
+    --slate-400: 100 116 139;
+    --slate-500: 125 141 163;
+    --slate-600: 148 163 184;
+    --slate-700: 203 213 225;
+    --slate-800: 226 232 240;
+    --slate-900: 241 245 249;
+    --blue-50: 23 37 84;
+    --blue-100: 30 58 138;
+    --blue-200: 30 64 175;
+    --blue-300: 37 99 235;
+    --blue-400: 96 165 250;
+    --blue-500: 59 130 246;
+    --blue-600: 96 165 250;
+    --blue-700: 147 197 253;
+    --blue-800: 191 219 254;
+    --blue-900: 219 234 254;
+    --emerald-50: 6 46 33;
+    --emerald-100: 6 78 59;
+    --emerald-200: 4 120 87;
+    --emerald-300: 5 150 105;
+    --emerald-400: 52 211 153;
+    --emerald-500: 16 185 129;
+    --emerald-600: 52 211 153;
+    --emerald-700: 110 231 183;
+    --emerald-800: 167 243 208;
+    --emerald-900: 209 250 229;
+    --amber-50: 69 26 3;
+    --amber-100: 120 53 15;
+    --amber-200: 146 64 14;
+    --amber-300: 252 211 77;
+    --amber-400: 251 191 36;
+    --amber-500: 245 158 11;
+    --amber-600: 251 191 36;
+    --amber-700: 252 211 77;
+    --amber-800: 253 230 138;
+    --amber-900: 254 243 199;
+    --red-50: 76 5 25;
+    --red-100: 136 19 55;
+    --red-200: 159 18 57;
+    --red-300: 190 18 60;
+    --red-400: 251 113 133;
+    --red-500: 244 63 94;
+    --red-600: 251 113 133;
+    --red-700: 253 164 175;
+    --red-800: 254 205 211;
+    --red-900: 255 228 230;
+    --surface: 15 23 42;
+    --ink: 226 232 240;
+    --glass: 15 23 42;
+    --edge: 30 41 59;
+    --glass-shadow: 0 8px 30px rgb(0 0 0 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.03);
+    --glass-shadow-hover: 0 14px 40px rgb(0 0 0 / 0.45), inset 0 1px 0 rgb(255 255 255 / 0.05);
+    color-scheme: dark;
+  }
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  /* Lienzo: degradado mesh perla / azul hielo / índigo pastel / cian claro */
+  body {
+    @apply font-sans text-slate-900;
+    font-feature-settings: 'cv11', 'ss01';
+    background-color: #f8fafc;
+    background-image:
+      radial-gradient(at 0% 0%, #eff6ff 0px, transparent 55%),
+      radial-gradient(at 100% 0%, #eef2ff 0px, transparent 50%),
+      radial-gradient(at 100% 100%, #ecfeff 0px, transparent 55%),
+      radial-gradient(at 0% 100%, #f5f3ff 0px, transparent 50%);
+    background-attachment: fixed;
+    min-height: 100vh;
+  }
+  /* Lienzo oscuro: #090D16 → #111827 con brillos azul/índigo muy tenues */
+  .dark body {
+    background-color: #090d16;
+    background-image:
+      radial-gradient(at 0% 0%, rgb(37 99 235 / 0.14) 0px, transparent 50%),
+      radial-gradient(at 100% 0%, rgb(79 70 229 / 0.12) 0px, transparent 50%),
+      radial-gradient(at 100% 100%, rgb(8 145 178 / 0.1) 0px, transparent 55%),
+      linear-gradient(180deg, #090d16 0%, #111827 100%);
+  }
+  /* Transición suave al cambiar de tema */
+  body,
+  .card,
+  .glass {
+    transition: background-color 0.3s ease, color 0.3s ease, border-color 0.3s ease;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply font-semibold text-slate-900;
+    letter-spacing: -0.02em;
+  }
+  h1 {
+    @apply font-bold;
+  }
+  ::selection {
+    @apply bg-blue-200;
+  }
+}
+
+@layer components {
+  /* Cristal: tarjetas, paneles y barras */
+  .glass-panel {
+    @apply border border-edge/80 bg-white/65 backdrop-blur-xl backdrop-saturate-150;
+    box-shadow: var(--glass-shadow);
+  }
+  .card {
+    @apply glass-panel rounded-2xl;
+  }
+  /* Tarjeta que reacciona al pasar el mouse (KPIs, tarjetas del Kanban) */
+  .card-hover {
+    @apply transition duration-200 hover:bg-white/90;
+  }
+  .card-hover:hover {
+    box-shadow: var(--glass-shadow-hover);
+  }
+  /* Barras laterales y superiores */
+  .glass {
+    @apply border-edge/70 bg-white/55 backdrop-blur-xl backdrop-saturate-150;
+  }
+
+  .input {
+    @apply w-full rounded-xl border border-slate-200/70 bg-white/80 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 shadow-sm shadow-slate-900/[0.02] transition focus:border-blue-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/30 disabled:opacity-60;
+  }
+  select.input {
+    @apply cursor-pointer appearance-none bg-no-repeat pr-9;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='%2364748B'%3E%3Cpath d='M6.3 7.3a1 1 0 0 1 1.4 0L10 9.6l2.3-2.3a1 1 0 1 1 1.4 1.4l-3 3a1 1 0 0 1-1.4 0l-3-3a1 1 0 0 1 0-1.4Z'/%3E%3C/svg%3E");
+    background-position: right 0.7rem center;
+    background-size: 1.1rem;
+  }
+
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full px-4 py-2 text-sm font-medium transition active:scale-[0.97] focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30 disabled:cursor-not-allowed disabled:opacity-40 disabled:active:scale-100;
+  }
+  /* Primario: azul → índigo con un brillo sutil */
+  .btn-primary {
+    @apply btn bg-gradient-to-b from-blue-500 to-indigo-600 text-snow shadow-md shadow-blue-600/25 ring-1 ring-inset ring-snow/20 hover:from-blue-600 hover:to-indigo-700 hover:shadow-blue-600/35;
+  }
+  .btn-secondary {
+    @apply btn border border-edge/80 bg-white/70 text-blue-700 shadow-sm shadow-slate-900/[0.03] backdrop-blur hover:bg-white;
+  }
+  .btn-ghost {
+    @apply btn text-slate-600 hover:bg-white/70;
+  }
+  .btn-danger {
+    @apply btn text-rose-600 hover:bg-rose-500/10;
+  }
+
+  .label {
+    @apply mb-1.5 block text-xs font-medium text-slate-600;
+  }
+  .metric {
+    @apply font-sans font-bold tabular-nums text-slate-900;
+    letter-spacing: -0.03em;
+  }
+  .mono {
+    @apply font-mono tabular-nums;
+    letter-spacing: -0.01em;
+  }
+  .mono-sm {
+    @apply mono;
+    font-size: 0.85em;
+  }
+  /* Badge: píldora de cristal tintado con borde a juego */
+  .badge {
+    @apply inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset backdrop-blur-sm;
+  }
+}
+
+/* Scrollbars discretas */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(100 116 139 / 0.3) transparent;
+}
