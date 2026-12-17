@@ -1,16 +1,16 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 import App from './App.jsx'
-import { StoreProvider } from './store/StoreProvider.jsx'
-import ErrorBoundary from './components/ui/ErrorBoundary.jsx'
+import ErrorBoundary from './modules/workload/components/ui/ErrorBoundary.jsx'
+import { ToastProvider } from './core/toast.jsx'
 import './index.css'
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <ErrorBoundary>
-      <StoreProvider>
+      <ToastProvider>
         <App />
-      </StoreProvider>
+      </ToastProvider>
     </ErrorBoundary>
   </React.StrictMode>,
 )

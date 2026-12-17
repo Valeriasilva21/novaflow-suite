@@ -1,78 +1,64 @@
-import { useEffect, useState } from 'react'
-import { pruneAttachments } from './services/attachments'
-import { Sidebar, TabBar, Topbar } from './components/layout/Layout'
-import Backdrop from './components/layout/Backdrop'
-import { BrandTagline, LogoMark, Wordmark } from './components/brand/Logo'
-import Dashboard from './components/dashboard/Dashboard'
-import KanbanBoard from './components/kanban/KanbanBoard'
-import MyWeek from './components/myweek/MyWeek'
-import TeamView from './components/team/TeamView'
-import ProjectsView from './components/projects/ProjectsView'
-import { currentWeekISO } from './lib/date'
-import { usePersistentState } from './lib/usePersistentState'
-import { useStore } from './store/useStore'
-import { useTheme } from './lib/useTheme'
-import { CloudOff, Loader2 } from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
+import { MODULES } from './modules'
+import { isSupabaseConfigured } from './core/supabase'
+import { SuiteContext, useAuthState, useSuiteValue } from './core/SuiteContext'
+import Shell, { ModuleProviders, visibleViews } from './core/shell/Shell'
+import { makePermissions } from './core/permissions'
+import { LoadingScreen, LoginScreen, NotConfiguredScreen, NotLinkedScreen, SetPasswordScreen } from './core/auth/AuthScreens'
+import Backdrop from './modules/workload/components/layout/Backdrop'
 
+// Navegación por hash (#/modulo/vista): funciona en GitHub Pages sin configurar el servidor.
+const readHash = () => {
+  const [, moduleId, viewId] = window.location.hash.match(/^#\/([\w-]+)(?:\/([\w-]+))?/) ?? []
+  return { moduleId, viewId }
+}
+
+function resolve(route, can) {
+  const mod = MODULES.find((m) => m.id === route.moduleId) ?? MODULES[0]
+  const views = visibleViews(mod, can)
+  const view = views.find((v) => v.id === route.viewId) ?? views.find((v) => v.id === mod.defaultView?.(can)) ?? views[0]
+  return { module: mod, view }
+}
+
+/** Aplicación independiente: el mismo sistema que un ERP podría montar por módulos. */
 export default function App() {
-  const [view, setView] = usePersistentState('hub:view', 'dashboard')
-  const [memberId, setMemberId] = usePersistentState('hub:member', 'm2')
-  const [week, setWeek] = useState(currentWeekISO)
-  const { state, sync } = useStore()
-  const [theme, toggleTheme] = useTheme()
+  if (!isSupabaseConfigured) return <NotConfiguredScreen />
+  return <Authenticated />
+}
 
-  // Si una interfaz se elimina (aquí o desde otro equipo), se borran sus PDFs locales
+function Authenticated() {
+  const auth = useAuthState()
+  const [route, setRoute] = useState(readHash)
+
   useEffect(() => {
-    if (!state.loading) pruneAttachments(new Set(state.integrations.map((i) => i.id)))
-  }, [state.loading, state.integrations])
+    const onHash = () => setRoute(readHash())
+    window.addEventListener('hashchange', onHash)
+    return () => window.removeEventListener('hashchange', onHash)
+  }, [])
 
-  if (state.loading) {
-    const failed = sync.phase === 'load-error'
-    return (
-      <div className="flex min-h-screen items-center justify-center p-6">
-        <Backdrop />
-        <div className="card flex max-w-sm flex-col items-center gap-3 p-8 text-center">
-          {failed ? <CloudOff className="h-8 w-8 text-red-500" /> : <Loader2 className="h-8 w-8 animate-spin text-blue-600" />}
-          <LogoMark size={44} />
-          <p className="font-semibold text-slate-900">
-            {failed ? 'No se pudo conectar con Supabase' : <>Bienvenido a <Wordmark className="text-[16px]" /></>}
-          </p>
-          <p className="text-xs"><BrandTagline /></p>
-          {!failed && <p className="text-xs text-slate-500">Cargando datos del equipo…</p>}
-          {failed && (
-            <>
-              <p className="mono break-words text-xs text-slate-600">{sync.error}</p>
-              <button className="btn-primary mt-2" onClick={sync.retry}>
-                Reintentar
-              </button>
-            </>
-          )}
-        </div>
-      </div>
-    )
-  }
-
-  const openMember = (id) => {
-    setMemberId(id)
-    setView('myweek')
+  const navigate = useCallback((moduleId, viewId) => {
+    window.location.hash = `#/${moduleId}${viewId ? `/${viewId}` : ''}`
     window.scrollTo({ top: 0 })
-  }
+  }, [])
+
+  const suite = useSuiteValue({ session: auth.session, profile: auth.profile, navigate })
+
+  let screen
+  if (auth.session === undefined) screen = <LoadingScreen />
+  else if (auth.mustSetPassword && auth.session) screen = <SetPasswordScreen onDone={auth.passwordSet} />
+  else if (!auth.session) screen = <LoginScreen />
+  else if (!auth.profile && !auth.error) screen = <LoadingScreen text="Cargando tu perfil…" />
+  else if (auth.error || !auth.profile.linked || auth.profile.active === false)
+    screen = <NotLinkedScreen profile={auth.profile} error={auth.error} onRetry={auth.reloadProfile} />
 
   return (
-    <div className="relative min-h-screen">
+    <SuiteContext.Provider value={suite}>
       <Backdrop />
-      <Sidebar view={view} onNavigate={setView} />
-      <div className="lg:pl-64">
-        <Topbar view={view} week={week} onWeekChange={setWeek} theme={theme} onToggleTheme={toggleTheme} />
-        <main className="mx-auto max-w-[1600px] px-4 pb-28 pt-6 sm:px-6 lg:px-10 lg:pb-10">
-          {view === 'dashboard' && <Dashboard week={week} onOpenMember={openMember} onNavigate={setView} />}
-          {view === 'kanban' && <KanbanBoard week={week} />}
-          {view === 'myweek' && <MyWeek week={week} memberId={memberId} onMemberChange={setMemberId} onNavigate={setView} />}
-          {view === 'projects' && <ProjectsView week={week} />}
-          {view === 'team' && <TeamView week={week} />}
-        </main>
-      </div>
-      <TabBar view={view} onNavigate={setView} />
-    </div>
+      {screen ?? (
+        <ModuleProviders modules={MODULES}>
+          <Shell modules={MODULES} current={resolve(route, makePermissions(auth.profile))} />
+        </ModuleProviders>
+      )}
+    </SuiteContext.Provider>
   )
 }
