@@ -7,7 +7,8 @@ const SHADES = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900]
 const scale = (name) => Object.fromEntries(SHADES.map((k) => [k, `rgb(var(--${name}-${k}) / <alpha-value>)`]))
 
 export default {
-  content: ['./index.html', './src/**/*.{js,jsx}'],
+  // Rutas relativas a este archivo (funciona aunque Vite se arranque desde otra carpeta).
+  content: { relative: true, files: ['./index.html', './src/**/*.{js,jsx}'] },
   // Light Glass por defecto; la clase .dark en <html> activa Dark Glass (ver src/lib/useTheme.js).
   darkMode: 'class',
   theme: {
