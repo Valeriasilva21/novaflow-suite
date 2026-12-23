@@ -4,8 +4,9 @@ import { ProgressBar, SectionCard } from '../../core/ui/Primitives'
 import { useSuite } from '../../core/SuiteContext'
 import { useTimetrack } from './state'
 import { seconds } from './api'
-import { KINDS, PERIODS, addDays, dayKey, downloadCsv, fmtDay, fmtH, fmtHM, projectColor, startOfWeek } from './lib'
-import { csvRows } from './report'
+import { KINDS, PERIODS, addDays, dayKey, fmtDay, fmtH, fmtHM, projectColor, startOfWeek } from './lib'
+import { useToast } from '../../core/toast'
+import { downloadExcel } from './excel'
 import { RefFields, emptyRef } from './components'
 
 const GROUPS = {
@@ -25,6 +26,8 @@ export default function ReportesView() {
   const [team, setTeam] = useState(can.isLead)
   const [data, setData] = useState(null)
   const [error, setError] = useState(null)
+  const [exporting, setExporting] = useState(false)
+  const toast = useToast()
 
   const pick = (key) => {
     setPreset(key)
@@ -56,7 +59,16 @@ export default function ReportesView() {
   const report = useMemo(() => (data && index ? buildReport(data, group, index) : null), [data, group, index])
   const showPlan = ['integration', 'project', 'person'].includes(group)
 
-  const exportCsv = () => downloadCsv(`horas_${range[0]}_${range[1]}.csv`, csvRows(data.entries, index, range))
+  const exportExcel = async () => {
+    setExporting(true)
+    try {
+      await downloadExcel(data.entries, index, { range, scope: team ? 'Todo el equipo' : index.members[memberId]?.name ?? 'Mis horas' })
+    } catch {
+      toast('No se pudo crear el Excel. Recarga la página e inténtalo de nuevo.', 'error')
+    } finally {
+      setExporting(false)
+    }
+  }
 
   return (
     <div className="mx-auto max-w-5xl space-y-5">
@@ -109,7 +121,7 @@ export default function ReportesView() {
           <SectionCard
             title={`Por ${GROUPS[group].toLowerCase()}`}
             subtitle={`${data.entries.length} registros${team ? ' del equipo' : ''}`}
-            actions={<button className="btn-secondary" onClick={exportCsv} disabled={!data.entries.length}><Download className="h-4 w-4" /> CSV</button>}
+            actions={<button className="btn-secondary" onClick={exportExcel} disabled={!data.entries.length || exporting}><Download className="h-4 w-4" /> {exporting ? 'Creando…' : 'Descargar Excel'}</button>}
           >
             {report.rows.length === 0 ? (
               <p className="px-5 pb-5 text-sm text-slate-600">No hay horas en este periodo.</p>

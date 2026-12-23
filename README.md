@@ -7,7 +7,7 @@ Sistema del área de Integraciones SAP. Tiene un solo inicio de sesión y dos m�
 | Módulo | Vistas | Qué hace |
 |---|---|---|
 | **Carga de trabajo** | Dashboard, Tablero, Mi Semana, Proyectos, Equipo | Cargabilidad semanal (horas planificadas por interfaz), tablero de interfaces SAP por etapa, bloqueos, riesgo y equipo. |
-| **Registro de horas** | Registro, Reportes | Temporizador sobre las interfaces planificadas, horas reales frente a planificadas, vínculos a tickets o tareas de otros sistemas y exportación a CSV. |
+| **Registro de horas** | Registro, Reportes | Temporizador sobre las interfaces planificadas, horas reales frente a planificadas, vínculos a tickets o tareas de otros sistemas y reporte en Excel. |
 
 Cada módulo es una pieza independiente con un **manifiesto**, así que un ERP propio puede montarlos sin este sistema. Ver [docs/MODULOS.md](docs/MODULOS.md).
 

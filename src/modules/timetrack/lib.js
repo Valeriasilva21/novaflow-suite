@@ -142,13 +142,3 @@ export const projectColor = (name) => COLORS[name] ?? '#64748b'
 
 export const KINDS = { ticket: 'Ticket', task: 'Tarea', other: 'Otro' }
 export const STAGES = { backlog: 'Backlog', design: 'Diseño', build: 'Construcción', test: 'Pruebas', deploy: 'Despliegue', changes: 'Cambios' }
-
-export function downloadCsv(filename, rows) {
-  const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`
-  const csv = '﻿' + rows.map((r) => r.map(esc).join(';')).join('\r\n')
-  const a = document.createElement('a')
-  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
-  a.download = filename
-  a.click()
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000)
-}
