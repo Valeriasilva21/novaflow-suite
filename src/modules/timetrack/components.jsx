@@ -25,7 +25,7 @@ export function WorkSelect({ value, onChange, planned = [], id, disabled, requir
     if (!catalog) return []
     return catalog.projects.map((p) => ({
       project: p,
-      integrations: catalog.integrations.filter((i) => i.project_id === p.id && (i.stage !== 'deploy' || i.progress < 100)),
+      integrations: catalog.integrations.filter((i) => i.project_id === p.id && !isDone(i)),
     }))
   }, [catalog])
   const plannedSet = new Set(planned)
@@ -50,6 +50,40 @@ export function WorkSelect({ value, onChange, planned = [], id, disabled, requir
         </optgroup>
       ))}
     </select>
+  )
+}
+
+const isDone = (i) => i.stage === 'deploy' && i.progress >= 100
+
+/**
+ * Proyecto y tarea en dos pasos, para horas ya trabajadas: incluye también las
+ * tareas terminadas. Usa el mismo valor que WorkSelect ("i:<id>" / "p:<id>").
+ */
+export function ProjectTaskFields({ value, onChange }) {
+  const { catalog, index } = useTimetrack()
+  const { project_id: projectId } = parseWork(value, index)
+  const tasks = (catalog?.integrations ?? []).filter((i) => i.project_id === projectId)
+  const open = tasks.filter((i) => !isDone(i))
+  const done = tasks.filter(isDone)
+  const option = (i) => <option key={i.id} value={`i:${i.id}`}>{i.name}</option>
+  return (
+    <div className="grid gap-4 sm:grid-cols-2">
+      <Field label="Proyecto">
+        <select className="input" required disabled={!catalog} value={projectId ?? ''} onChange={(e) => onChange(e.target.value ? `p:${e.target.value}` : '')}>
+          <option value="">{catalog ? 'Elige un proyecto' : 'Cargando…'}</option>
+          {catalog?.projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+        </select>
+      </Field>
+      <Field label="Tarea">
+        <select className="input" disabled={!tasks.length} value={value} onChange={(e) => onChange(e.target.value)}>
+          <option value={projectId ? `p:${projectId}` : ''}>
+            {!projectId ? 'Elige antes el proyecto' : tasks.length ? 'Sin tarea (general)' : 'Este proyecto no tiene tareas'}
+          </option>
+          {open.length > 0 && <optgroup label="En curso">{open.map(option)}</optgroup>}
+          {done.length > 0 && <optgroup label="Terminadas">{done.map(option)}</optgroup>}
+        </select>
+      </Field>
+    </div>
   )
 }
 
@@ -103,7 +137,7 @@ export function RefFields({ value, onChange, idPrefix = 'ref' }) {
   const set = (k) => (e) => onChange({ ...value, [k]: e.target.value })
   return (
     <fieldset className="grid gap-2 sm:grid-cols-[120px_120px_1fr_1.4fr]">
-      <legend className="label">Vincular a ticket o tarea (opcional)</legend>
+      <legend className="label">Ticket o tarea de otro sistema (opcional)</legend>
       <label className="sr-only" htmlFor={`${idPrefix}-kind`}>Tipo</label>
       <select id={`${idPrefix}-kind`} className="input" value={value.kind} onChange={set('kind')}>
         {Object.entries(KINDS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
@@ -112,7 +146,7 @@ export function RefFields({ value, onChange, idPrefix = 'ref' }) {
       <input id={`${idPrefix}-provider`} className="input" list="tt-providers" placeholder="Sistema" value={value.provider} onChange={set('provider')} pattern="[a-zA-Z0-9][a-zA-Z0-9_\-]{0,49}" />
       <datalist id="tt-providers">{PROVIDERS.map((p) => <option key={p} value={p} />)}</datalist>
       <label className="sr-only" htmlFor={`${idPrefix}-id`}>ID</label>
-      <input id={`${idPrefix}-id`} className="input mono" placeholder="ID (ej. INC-1234)" value={value.external_id} onChange={set('external_id')} maxLength={200} />
+      <input id={`${idPrefix}-id`} className="input mono" placeholder="ID (ej. INC-1234)" value={value.external_id} onChange={set('external_id')} maxLength={200} required={Boolean(value.title.trim())} />
       <label className="sr-only" htmlFor={`${idPrefix}-title`}>Título</label>
       <input id={`${idPrefix}-title`} className="input" placeholder="Título (opcional)" value={value.title} onChange={set('title')} maxLength={500} />
     </fieldset>
@@ -255,7 +289,7 @@ export function EntryModal({ open, entry, defaults, onClose }) {
       }
     >
       <form id="tt-entry" onSubmit={submit} className="space-y-4">
-        <Field label="Interfaz o proyecto"><WorkSelect value={form.work} onChange={set('work')} /></Field>
+        <ProjectTaskFields value={form.work} onChange={set('work')} />
         <Field label="Descripción">
           <input className="input" value={form.description} onChange={set('description')} maxLength={2000} placeholder="¿Qué hiciste?" />
         </Field>
