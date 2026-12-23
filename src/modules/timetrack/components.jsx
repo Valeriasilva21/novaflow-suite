@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link2, ListChecks, Ticket, Trash2, X } from 'lucide-react'
 import { Field, Modal, Toggle } from '../../core/ui/Primitives'
 import { useTimetrack } from './state'
-import { KINDS, dayKey, fmtHM, projectColor, toLocalInput } from './lib'
+import { KINDS, dayKey, fmtDay, fmtHM, fmtTime, projectColor, toLocalInput } from './lib'
+import RepeatFields from './RepeatFields'
 import { seconds as entrySeconds } from './api'
 
 /** "i:<interfaz>" o "p:<proyecto>" → { integration_id, project_id } */
@@ -120,13 +121,22 @@ export function RefFields({ value, onChange, idPrefix = 'ref' }) {
 
 /** Alta o edición de un registro (para horas que no se cronometraron). */
 export function EntryModal({ open, entry, defaults, onClose }) {
-  const { run, index } = useTimetrack()
+  const { api, run, index } = useTimetrack()
   const isEdit = Boolean(entry)
   const [form, setForm] = useState(null)
   const [ref, setRef] = useState(emptyRef)
+  const [repeat, setRepeat] = useState(null) // horario repetido, o null si es un solo registro
+  const [plan, setPlan] = useState(null) // bloques que creará el horario repetido
+  const [problem, setProblem] = useState(null)
+  const [saving, setSaving] = useState(false)
+  const busy = useRef(false) // bloquea el doble clic antes de que se repinte el botón
 
   useEffect(() => {
     if (!open) return
+    setRepeat(null)
+    setPlan(null)
+    setProblem(null)
+    setSaving(false)
     const now = new Date()
     const start = entry ? new Date(entry.started_at) : new Date(now.getTime() - 3600_000)
     setForm({
@@ -140,27 +150,67 @@ export function EntryModal({ open, entry, defaults, onClose }) {
   }, [open, entry, defaults])
 
   if (!open || !form) return null
-  const set = (k) => (v) => setForm((f) => ({ ...f, [k]: v?.target ? v.target.value : v }))
+  const set = (k) => (v) => {
+    setProblem(null)
+    setForm((f) => ({ ...f, [k]: v?.target ? v.target.value : v }))
+  }
   const running = isEdit && !entry.ended_at
   const startMs = new Date(form.started).getTime()
   const endMs = form.ended ? new Date(form.ended).getTime() : null
-  const invalid = !form.work || Number.isNaN(startMs) || (!running && (!endMs || endMs <= startMs))
-  const dur = !invalid && endMs ? Math.round((endMs - startMs) / 1000) : null
+  const badRange = Number.isNaN(startMs) || (!running && (!endMs || endMs <= startMs))
+  const invalid = !form.work || (repeat ? !plan : badRange)
+  const dur = !repeat && !badRange && endMs ? Math.round((endMs - startMs) / 1000) : null
 
   const submit = async (e) => {
     e.preventDefault()
-    if (invalid) return
+    if (invalid || busy.current) return
+    busy.current = true
+    setSaving(true)
+    setProblem(null)
+    try {
+      await save()
+    } finally {
+      busy.current = false
+      setSaving(false)
+    }
+  }
+
+  const startRepeat = () => {
+    setProblem(null)
+    const [d1, t1] = form.started.split('T')
+    const [d2, t2] = (form.ended || form.started).split('T')
+    const ordered = t1 && t2 && t1 < t2
+    setRepeat({
+      from: d1, to: d2, start: ordered ? t1.slice(0, 5) : '08:00', end: ordered ? t2.slice(0, 5) : '18:00',
+      hasBreak: false, breakStart: '12:00', breakEnd: '13:00', weekends: false,
+    })
+  }
+
+  const save = async () => {
     const work = parseWork(form.work, index)
     const fields = {
       ...work,
       description: form.description.trim() || null,
       billable: form.billable,
-      started_at: new Date(startMs).toISOString(),
-      ...(running ? {} : { ended_at: new Date(endMs).toISOString() }),
+      // Al repetir, el horario de cada registro lo pone el plan.
+      ...(repeat ? {} : { started_at: new Date(startMs).toISOString() }),
+      ...(repeat || running ? {} : { ended_at: new Date(endMs).toISOString() }),
     }
     const newRef = ref.external_id.trim() ? ref : null
     try {
-      if (isEdit) {
+      if (!repeat) {
+        // Se comprueba antes de guardar para poder decir con qué registro choca.
+        const clash = (await api.overlapping(startMs, endMs ?? Date.now())).find((x) => x.id !== entry?.id)
+        if (clash) {
+          const where = (clash.integration_id && index?.integrations[clash.integration_id]?.name) || index?.projects[clash.project_id]?.name
+          const what = [where, clash.description].filter(Boolean).join(' · ')
+          setProblem(`Se cruza con otro registro tuyo: ${what}. ${fmtDay(dayKey(clash.started_at))}, de ${fmtTime(clash.started_at)} a ${clash.ended_at ? fmtTime(clash.ended_at) : 'ahora (en marcha)'}.`)
+          return
+        }
+      }
+      if (repeat) {
+        await run((a) => a.createMany(fields, plan, newRef ? [newRef] : []), plan.length === 1 ? 'Registro guardado' : `${plan.length} registros guardados`)
+      } else if (isEdit) {
         await run(async (api) => {
           await api.update(entry.id, fields)
           if (newRef) await api.addRef(entry.id, newRef)
@@ -169,8 +219,8 @@ export function EntryModal({ open, entry, defaults, onClose }) {
         await run((api) => api.createManual(fields, newRef ? [newRef] : []), 'Registro guardado')
       }
       onClose()
-    } catch {
-      /* avisado */
+    } catch (err) {
+      setProblem(err.message)
     }
   }
 
@@ -199,7 +249,7 @@ export function EntryModal({ open, entry, defaults, onClose }) {
           ) : <span />}
           <div className="flex gap-2">
             <button type="button" className="btn-secondary" onClick={onClose}>Cancelar</button>
-            <button type="submit" form="tt-entry" className="btn-primary" disabled={invalid}>Guardar</button>
+            <button type="submit" form="tt-entry" className="btn-primary" disabled={invalid || saving}>{saving ? 'Guardando…' : 'Guardar'}</button>
           </div>
         </>
       }
@@ -209,12 +259,26 @@ export function EntryModal({ open, entry, defaults, onClose }) {
         <Field label="Descripción">
           <input className="input" value={form.description} onChange={set('description')} maxLength={2000} placeholder="¿Qué hiciste?" />
         </Field>
+        {!isEdit && (
+          <label className="flex items-center gap-3 text-sm text-slate-700">
+            <Toggle checked={Boolean(repeat)} onChange={(on) => (on ? startRepeat() : setRepeat(null))} label="Repetir en varios días" /> Repetir en varios días
+          </label>
+        )}
+        {repeat ? <RepeatFields value={repeat} onChange={setRepeat} onPlan={setPlan} /> : (
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Inicio"><input type="datetime-local" className="input" required value={form.started} onChange={set('started')} /></Field>
           <Field label="Fin">
             <input type="datetime-local" className="input" required={!running} disabled={running} value={form.ended} onChange={set('ended')} />
           </Field>
         </div>
+        )}
+        {dur > 86_400 && (
+          <p role="status" className="text-sm text-amber-700">
+            Es un solo registro de {fmtHM(dur)} seguidas, con las noches incluidas.
+            {!isEdit && <> <button type="button" className="font-semibold underline" onClick={startRepeat}>Repartir en varios días</button></>}
+          </p>
+        )}
+        {problem && <p role="alert" className="text-sm text-red-700">{problem}</p>}
         <label className="flex items-center gap-3 text-sm text-slate-700">
           <Toggle checked={form.billable} onChange={set('billable')} label="Facturable" /> Facturable
         </label>

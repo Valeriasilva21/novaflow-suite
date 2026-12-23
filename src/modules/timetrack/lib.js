@@ -49,6 +49,50 @@ export function shiftRange([from, to], dir) {
   return [addDays(a, dir * days), addDays(b, dir * days)].map(dayKey)
 }
 
+export const MAX_REPEAT_DAYS = 62
+
+/** Qué falta o está mal en un horario repetido; null si es válido. */
+export function repeatError({ from, to, start, end, hasBreak, breakStart, breakEnd }) {
+  if (!from || !to || !start || !end) return 'Completa las fechas y el horario.'
+  if (from > to) return 'El primer día no puede ser posterior al último.'
+  if (Math.round((parseDay(to) - parseDay(from)) / 86_400_000) >= MAX_REPEAT_DAYS) return `Elige como máximo ${MAX_REPEAT_DAYS} días.`
+  if (start >= end) return 'La salida debe ser posterior a la entrada.'
+  if (hasBreak && !(breakStart && breakEnd && start < breakStart && breakStart < breakEnd && breakEnd < end)) {
+    return 'El descanso debe quedar dentro del horario.'
+  }
+  return null
+}
+
+/** Quita `cut` ({start, end} en ms) de una lista de bloques. */
+const subtract = (blocks, cut) =>
+  blocks.flatMap((b) => {
+    if (cut.end <= b.start || cut.start >= b.end) return [b]
+    return [{ start: b.start, end: Math.min(b.end, cut.start) }, { start: Math.max(b.start, cut.end), end: b.end }].filter((x) => x.end > x.start)
+  })
+
+/**
+ * Reparte un horario en días: descuenta el descanso y las horas ya registradas
+ * (`entries`) y omite lo que aún no ha pasado. Devuelve [{ key, blocks, busy, future }].
+ */
+export function planDays(rule, entries, now = Date.now()) {
+  const at = (key, time) => new Date(`${key}T${time}:00`).getTime()
+  const taken = entries.map((e) => ({ start: new Date(e.started_at).getTime(), end: e.ended_at ? new Date(e.ended_at).getTime() : Infinity }))
+  const days = []
+  for (let d = parseDay(rule.from); dayKey(d) <= rule.to; d = addDays(d, 1)) {
+    if (!rule.weekends && (d.getDay() === 0 || d.getDay() === 6)) continue
+    const key = dayKey(d)
+    let blocks = [{ start: at(key, rule.start), end: at(key, rule.end) }]
+    if (rule.hasBreak) blocks = subtract(blocks, { start: at(key, rule.breakStart), end: at(key, rule.breakEnd) })
+    const past = blocks.filter((b) => b.end <= now)
+    const future = past.length < blocks.length
+    const busy = past.some((b) => taken.some((t) => t.start < b.end && t.end > b.start))
+    // Restos de menos de un minuto no merecen un registro.
+    const free = taken.reduce(subtract, past).filter((b) => b.end - b.start >= 60_000)
+    days.push({ key, blocks: free, busy, future })
+  }
+  return days
+}
+
 export const fmtHM = (secs) => {
   if (secs > 0 && secs < 60) return '< 1 min'
   const m = Math.floor(secs / 60)

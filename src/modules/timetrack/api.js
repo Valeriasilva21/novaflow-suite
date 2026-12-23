@@ -94,6 +94,35 @@ export function createApi(supabase, userId) {
     return getEntry(row.id)
   }
 
+  /** Varios registros iguales en distintos horarios: se guardan todos o ninguno. */
+  async function createMany(fields, blocks, refs) {
+    const rows = unwrap(
+      await tt
+        .from('time_entries')
+        .insert(
+          blocks.map((b) => ({
+            user_id: userId,
+            project_id: fields.project_id,
+            integration_id: fields.integration_id || null,
+            description: fields.description?.trim() || null,
+            billable: Boolean(fields.billable),
+            started_at: new Date(b.start).toISOString(),
+            ended_at: new Date(b.end).toISOString(),
+          })),
+        )
+        .select('id'),
+    )
+    const list = (refs ?? []).filter((r) => r?.provider && r?.external_id)
+    if (!list.length) return
+    const { error } = await tt
+      .from('external_refs')
+      .insert(rows.flatMap((row) => list.map((r) => ({ ...cleanRef(r), time_entry_id: row.id }))))
+    if (error) {
+      await tt.from('time_entries').delete().in('id', rows.map((r) => r.id))
+      throw fromSupabase(error)
+    }
+  }
+
   async function stop(endedAt) {
     const r = await running()
     if (!r) throw new ApiError('no_timer', 'No hay ningún temporizador en marcha.')
@@ -113,6 +142,20 @@ export function createApi(supabase, userId) {
       return create({ project_id, integration_id, description, billable, started_at: new Date().toISOString() }, refs)
     },
     createManual: (fields, refs) => create(fields, refs),
+    createMany,
+    /** Mis registros que ocupan algo de [from, to), incluido el temporizador en marcha. */
+    async overlapping(from, to) {
+      return unwrap(
+        await tt
+          .from('time_entries')
+          .select(ENTRY)
+          .eq('user_id', userId)
+          .lt('started_at', new Date(to).toISOString())
+          .or(`ended_at.gt."${new Date(from).toISOString()}",ended_at.is.null`)
+          .order('started_at')
+          .limit(PAGE),
+      ).map(norm)
+    },
     async update(id, fields) {
       unwrap(await tt.from('time_entries').update(fields).eq('id', id).eq('user_id', userId).select('id').single())
       return getEntry(id)
