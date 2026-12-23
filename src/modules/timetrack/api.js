@@ -7,6 +7,8 @@ const ENTRY =
   'id,user_id,project_id,integration_id,description,billable,started_at,ended_at,duration_seconds,created_at,' +
   'external_refs(id,provider,kind,external_id,url,title,created_at)'
 
+const PAGE = 1000
+
 export class ApiError extends Error {
   constructor(code, message) {
     super(message)
@@ -125,13 +127,23 @@ export function createApi(supabase, userId) {
       unwrap(await tt.from('external_refs').delete().eq('id', refId))
     },
 
-    /** Registros en [from, to). mine=false trae los de todo el equipo (solo líder, por RLS). */
-    async entries({ from, to, mine = true, limit = 2000 }) {
-      let q = tt.from('time_entries').select(ENTRY).order('started_at', { ascending: false }).limit(limit)
-      if (from) q = q.gte('started_at', new Date(from).toISOString())
-      if (to) q = q.lt('started_at', new Date(to).toISOString())
-      if (mine) q = q.eq('user_id', userId)
-      return unwrap(await q).map(norm)
+    /**
+     * Registros en [from, to). mine=false trae los de todo el equipo, o los de
+     * `userId` si se indica (solo líder, por RLS). Se lee por páginas: Supabase
+     * devuelve como máximo 1000 filas por consulta.
+     */
+    async entries({ from, to, mine = true, userId: other = null }) {
+      const rows = []
+      for (;;) {
+        let q = tt.from('time_entries').select(ENTRY).order('started_at', { ascending: false }).order('id')
+        if (from) q = q.gte('started_at', new Date(from).toISOString())
+        if (to) q = q.lt('started_at', new Date(to).toISOString())
+        if (mine) q = q.eq('user_id', userId)
+        else if (other) q = q.eq('user_id', other)
+        const page = unwrap(await q.range(rows.length, rows.length + PAGE - 1))
+        rows.push(...page)
+        if (page.length < PAGE) return rows.map(norm)
+      }
     },
 
     /** Proyectos, interfaces e integrantes del módulo Carga de trabajo. */

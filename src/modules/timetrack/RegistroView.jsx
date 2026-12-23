@@ -1,16 +1,15 @@
 import { useEffect, useMemo, useState } from 'react'
-import { CalendarRange, ChevronDown, Pencil, Play, Plus, Square } from 'lucide-react'
+import { CalendarRange, ChevronDown, Pencil, Play, Square } from 'lucide-react'
 import { ProgressBar, SectionCard, Toggle } from '../../core/ui/Primitives'
 import { useTimetrack } from './state'
+import HistoryPanel from './HistoryPanel'
 import { useToast } from '../../core/toast'
 import { seconds } from './api'
 import { EntryModal, RefChip, RefFields, WorkLabel, WorkSelect, emptyRef, parseWork, workValue } from './components'
-import { STAGES, addDays, dayKey, fmtClock, fmtDay, fmtH, fmtHM, fmtTime, projectColor, startOfDay, startOfWeek } from './lib'
-
-const DAYS = 14
+import { STAGES, dayKey, fmtClock, fmtH, fmtHM, fmtTime, projectColor, startOfWeek } from './lib'
 
 export default function RegistroView() {
-  const { api, catalog, index, reloadCatalog, running, now, run, version, memberId } = useTimetrack()
+  const { api, index, reloadCatalog, running, now, run, version, memberId } = useTimetrack()
   const [entries, setEntries] = useState(null)
   const [planned, setPlanned] = useState([])
   const [modal, setModal] = useState(null) // { entry } | { defaults }
@@ -25,7 +24,7 @@ export default function RegistroView() {
   useEffect(() => {
     let alive = true
     Promise.all([
-      api.entries({ from: addDays(startOfDay(new Date()), -(DAYS - 1)) }),
+      api.entries({ from: weekStart }), // solo la semana actual: tarjetas y plan
       memberId ? api.allocations({ fromWeek: weekKey, toWeek: weekKey, memberId }) : [],
     ])
       .then(([list, allocs]) => {
@@ -38,11 +37,10 @@ export default function RegistroView() {
     return () => {
       alive = false
     }
-  }, [api, version, memberId, weekKey])
+  }, [api, version, memberId, weekKey]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Totales: una sola fuente para tarjetas, encabezados de día y plan semanal.
+  // Totales de la semana actual para las tarjetas y el plan. La lista por fechas va aparte (HistoryPanel).
   const totals = useMemo(() => {
-    const byDay = new Map()
     const byIntegration = new Map()
     let today = 0
     let week = 0
@@ -51,7 +49,6 @@ export default function RegistroView() {
     for (const e of entries ?? []) {
       const s = seconds(e, now)
       const k = dayKey(e.started_at)
-      byDay.set(k, (byDay.get(k) ?? 0) + s)
       if (k === todayKey) today += s
       if (new Date(e.started_at) >= weekStart) {
         week += s
@@ -59,7 +56,7 @@ export default function RegistroView() {
         if (e.integration_id) byIntegration.set(e.integration_id, (byIntegration.get(e.integration_id) ?? 0) + s)
       }
     }
-    return { byDay, byIntegration, today, week, weekBill }
+    return { byIntegration, today, week, weekBill }
   }, [entries, now, weekKey]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
@@ -143,19 +140,13 @@ export default function RegistroView() {
         )}
       </SectionCard>
 
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="text-[17px] font-semibold text-slate-900">Últimos {DAYS} días</h2>
-        <button className="btn-secondary" onClick={() => setModal({ defaults: {} })} disabled={!catalog}>
-          <Plus className="h-4 w-4" /> Registro manual
-        </button>
-      </div>
+      {error && <p role="alert" className="card p-4 text-sm text-red-700">{error}</p>}
 
-      {error && <p className="card p-4 text-sm text-red-700">{error}</p>}
-      {entries === null && !error && <p className="card p-6 text-center text-sm text-slate-600">Cargando…</p>}
-      {entries?.length === 0 && (
-        <p className="card p-6 text-center text-sm text-slate-600">Aún no hay registros. Inicia el temporizador o añade un registro manual.</p>
-      )}
-      {entries?.length > 0 && <EntryList entries={entries} totals={totals} onEdit={(entry) => setModal({ entry })} onContinue={(e) => startOn(workValue(e), { description: e.description, billable: e.billable, refs: e.external_refs })} />}
+      <HistoryPanel
+        onAdd={() => setModal({ defaults: {} })}
+        onEdit={(entry) => setModal({ entry })}
+        onContinue={(e) => startOn(workValue(e), { description: e.description, billable: e.billable, refs: e.external_refs })}
+      />
 
       <EntryModal open={Boolean(modal)} entry={modal?.entry} defaults={modal?.defaults} onClose={() => setModal(null)} />
     </div>
@@ -254,58 +245,5 @@ function TimerCard({ planned, onEdit }) {
       </div>
       {showRef && <div className="mt-3"><RefFields value={ref} onChange={setRef} idPrefix="t-ref" /></div>}
     </form>
-  )
-}
-
-function EntryList({ entries, totals, onEdit, onContinue }) {
-  const { now, running } = useTimetrack()
-  const days = useMemo(() => {
-    const map = new Map()
-    for (const e of entries) {
-      const k = dayKey(e.started_at)
-      if (!map.has(k)) map.set(k, [])
-      map.get(k).push(e)
-    }
-    return [...map.entries()]
-  }, [entries])
-  return (
-    <div className="space-y-4">
-      {days.map(([k, list]) => (
-        <section key={k} className="card overflow-hidden" aria-label={fmtDay(k)}>
-          <header className="flex items-center justify-between border-b border-slate-200/80 px-5 py-2.5">
-            <h3 className="text-sm font-semibold text-slate-900">{fmtDay(k)}</h3>
-            <span className="mono text-sm font-semibold text-slate-700">{fmtHM(totals.byDay.get(k) ?? 0)}</span>
-          </header>
-          <ul className="divide-y divide-slate-200/70">
-            {list.map((e) => (
-              <li key={e.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-5 py-2.5 sm:grid-cols-[minmax(0,1fr)_120px_90px_auto]">
-                <div className="min-w-0">
-                  <WorkLabel entry={e} />
-                  <p className="truncate text-xs text-slate-600">{e.description || <span className="italic">Sin descripción</span>}</p>
-                  {e.external_refs.length > 0 && <div className="mt-1 flex flex-wrap gap-1">{e.external_refs.map((r) => <RefChip key={r.id} r={r} />)}</div>}
-                </div>
-                <p className="mono hidden text-xs text-slate-500 sm:block">
-                  {fmtTime(e.started_at)} – {e.ended_at ? fmtTime(e.ended_at) : 'ahora'}
-                </p>
-                <p className={`mono text-right text-sm font-semibold ${e.running ? 'text-emerald-700' : 'text-slate-900'}`}>
-                  {fmtHM(seconds(e, now))}
-                  {e.billable && <span className="ml-1 text-emerald-600" title="Facturable">$</span>}
-                </p>
-                <div className="col-span-2 flex justify-end gap-1 sm:col-span-1">
-                  {!e.running && !running && (
-                    <button className="btn-ghost p-1.5" onClick={() => onContinue(e)} title="Continuar: nuevo registro con los mismos datos" aria-label="Continuar este trabajo">
-                      <Play className="h-4 w-4" />
-                    </button>
-                  )}
-                  <button className="btn-ghost p-1.5" onClick={() => onEdit(e)} title="Editar" aria-label="Editar registro">
-                    <Pencil className="h-4 w-4" />
-                  </button>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
-    </div>
   )
 }

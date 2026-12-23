@@ -108,7 +108,7 @@ export function RefFields({ value, onChange, idPrefix = 'ref' }) {
         {Object.entries(KINDS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
       </select>
       <label className="sr-only" htmlFor={`${idPrefix}-provider`}>Sistema</label>
-      <input id={`${idPrefix}-provider`} className="input" list="tt-providers" placeholder="Sistema" value={value.provider} onChange={set('provider')} pattern="[a-zA-Z0-9][a-zA-Z0-9_-]{0,49}" />
+      <input id={`${idPrefix}-provider`} className="input" list="tt-providers" placeholder="Sistema" value={value.provider} onChange={set('provider')} pattern="[a-zA-Z0-9][a-zA-Z0-9_\-]{0,49}" />
       <datalist id="tt-providers">{PROVIDERS.map((p) => <option key={p} value={p} />)}</datalist>
       <label className="sr-only" htmlFor={`${idPrefix}-id`}>ID</label>
       <input id={`${idPrefix}-id`} className="input mono" placeholder="ID (ej. INC-1234)" value={value.external_id} onChange={set('external_id')} maxLength={200} />

@@ -22,6 +22,33 @@ export const startOfWeek = (d) => {
   return x
 }
 
+/** 'AAAA-MM-DD' → fecha local a medianoche. */
+export const parseDay = (key) => new Date(`${key}T00:00:00`)
+
+const monthRange = (offset) => {
+  const d = new Date()
+  return [new Date(d.getFullYear(), d.getMonth() + offset, 1), new Date(d.getFullYear(), d.getMonth() + offset + 1, 0)]
+}
+/** Periodos rápidos: cada uno devuelve [primer día, último día]. */
+export const PERIODS = {
+  last14: { label: 'Últimos 14 días', range: () => [addDays(startOfDay(new Date()), -13), startOfDay(new Date())] },
+  week: { label: 'Esta semana', range: () => [startOfWeek(new Date()), addDays(startOfWeek(new Date()), 6)] },
+  lastWeek: { label: 'Semana pasada', range: () => [addDays(startOfWeek(new Date()), -7), addDays(startOfWeek(new Date()), -1)] },
+  month: { label: 'Este mes', range: () => monthRange(0) },
+  lastMonth: { label: 'Mes pasado', range: () => monthRange(-1) },
+}
+/** Mueve un rango hacia atrás (-1) o adelante (1): por meses si es un mes completo; si no, por su duración. */
+export function shiftRange([from, to], dir) {
+  const a = parseDay(from)
+  const b = parseDay(to)
+  const fullMonth = a.getDate() === 1 && dayKey(b) === dayKey(new Date(a.getFullYear(), a.getMonth() + 1, 0))
+  if (fullMonth) {
+    return [new Date(a.getFullYear(), a.getMonth() + dir, 1), new Date(a.getFullYear(), a.getMonth() + dir + 1, 0)].map(dayKey)
+  }
+  const days = Math.round((b - a) / 86_400_000) + 1
+  return [addDays(a, dir * days), addDays(b, dir * days)].map(dayKey)
+}
+
 export const fmtHM = (secs) => {
   if (secs > 0 && secs < 60) return '< 1 min'
   const m = Math.floor(secs / 60)
@@ -40,7 +67,12 @@ export const fmtDay = (key) => {
   if (key === today) return 'Hoy'
   if (key === yesterday) return 'Ayer'
   const d = new Date(`${key}T00:00:00`)
-  const s = d.toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' })
+  const s = d.toLocaleDateString('es', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    ...(d.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }),
+  })
   return s[0].toUpperCase() + s.slice(1)
 }
 /** Valor para <input type="datetime-local"> en hora local. */

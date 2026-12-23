@@ -4,15 +4,8 @@ import { ProgressBar, SectionCard } from '../../core/ui/Primitives'
 import { useSuite } from '../../core/SuiteContext'
 import { useTimetrack } from './state'
 import { seconds } from './api'
-import { KINDS, addDays, dayKey, downloadCsv, fmtDay, fmtH, fmtHM, projectColor, startOfWeek } from './lib'
+import { KINDS, PERIODS, addDays, dayKey, downloadCsv, fmtDay, fmtH, fmtHM, projectColor, startOfWeek } from './lib'
 import { RefFields, emptyRef } from './components'
-
-const PRESETS = {
-  week: { label: 'Esta semana', range: () => [startOfWeek(new Date()), addDays(startOfWeek(new Date()), 6)] },
-  lastWeek: { label: 'Semana pasada', range: () => [addDays(startOfWeek(new Date()), -7), addDays(startOfWeek(new Date()), -1)] },
-  month: { label: 'Este mes', range: () => { const d = new Date(); return [new Date(d.getFullYear(), d.getMonth(), 1), new Date(d.getFullYear(), d.getMonth() + 1, 0)] } },
-  lastMonth: { label: 'Mes pasado', range: () => { const d = new Date(); return [new Date(d.getFullYear(), d.getMonth() - 1, 1), new Date(d.getFullYear(), d.getMonth(), 0)] } },
-}
 
 const GROUPS = {
   integration: 'Interfaz',
@@ -26,7 +19,7 @@ export default function ReportesView() {
   const { can } = useSuite()
   const { api, index, version, memberId } = useTimetrack()
   const [preset, setPreset] = useState('week')
-  const [range, setRange] = useState(() => PRESETS.week.range().map(dayKey))
+  const [range, setRange] = useState(() => PERIODS.week.range().map(dayKey))
   const [group, setGroup] = useState('integration')
   const [team, setTeam] = useState(can.isLead)
   const [data, setData] = useState(null)
@@ -34,7 +27,7 @@ export default function ReportesView() {
 
   const pick = (key) => {
     setPreset(key)
-    setRange(PRESETS[key].range().map(dayKey))
+    setRange(PERIODS[key].range().map(dayKey))
   }
 
   useEffect(() => {
@@ -83,7 +76,7 @@ export default function ReportesView() {
     <div className="mx-auto max-w-5xl space-y-5">
       <section className="card space-y-3 p-4" aria-label="Filtros">
         <div className="flex flex-wrap gap-2" role="group" aria-label="Periodo">
-          {Object.entries(PRESETS).map(([k, p]) => (
+          {Object.entries(PERIODS).map(([k, p]) => (
             <button key={k} className={preset === k ? 'btn-primary px-3 py-1.5 text-xs' : 'btn-secondary px-3 py-1.5 text-xs'} onClick={() => pick(k)} aria-pressed={preset === k}>
               {p.label}
             </button>
