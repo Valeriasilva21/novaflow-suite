@@ -5,6 +5,7 @@ import { useSuite } from '../../core/SuiteContext'
 import { useTimetrack } from './state'
 import { seconds } from './api'
 import { KINDS, PERIODS, addDays, dayKey, downloadCsv, fmtDay, fmtH, fmtHM, projectColor, startOfWeek } from './lib'
+import { csvRows } from './report'
 import { RefFields, emptyRef } from './components'
 
 const GROUPS = {
@@ -55,22 +56,7 @@ export default function ReportesView() {
   const report = useMemo(() => (data && index ? buildReport(data, group, index) : null), [data, group, index])
   const showPlan = ['integration', 'project', 'person'].includes(group)
 
-  const exportCsv = () => {
-    const header = ['Fecha', 'Inicio', 'Fin', 'Horas', 'Persona', 'Proyecto', 'Interfaz', 'Descripción', 'Facturable', 'Vínculos']
-    const rows = data.entries.map((e) => [
-      dayKey(e.started_at),
-      new Date(e.started_at).toLocaleTimeString('es'),
-      e.ended_at ? new Date(e.ended_at).toLocaleTimeString('es') : '',
-      (seconds(e) / 3600).toFixed(2).replace('.', ','),
-      index.memberByUser[e.user_id]?.name ?? '',
-      index.projects[e.project_id]?.name ?? '',
-      index.integrations[e.integration_id]?.name ?? '',
-      e.description ?? '',
-      e.billable ? 'Sí' : 'No',
-      e.external_refs.map((r) => `${r.provider}:${r.external_id}`).join(' '),
-    ])
-    downloadCsv(`horas_${range[0]}_${range[1]}.csv`, [header, ...rows])
-  }
+  const exportCsv = () => downloadCsv(`horas_${range[0]}_${range[1]}.csv`, csvRows(data.entries, index, range))
 
   return (
     <div className="mx-auto max-w-5xl space-y-5">

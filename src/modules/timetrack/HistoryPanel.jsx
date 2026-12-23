@@ -4,6 +4,7 @@ import { useSuite } from '../../core/SuiteContext'
 import { useTimetrack } from './state'
 import { seconds } from './api'
 import { RefChip, WorkLabel } from './components'
+import { workdays } from './report'
 import { PERIODS, addDays, dayKey, fmtDay, fmtHM, fmtTime, parseDay, shiftRange } from './lib'
 
 /** Horas cargadas en cualquier periodo, agrupadas por día. El líder puede ver las de otra persona o todo el equipo. */
@@ -126,7 +127,10 @@ export default function HistoryPanel({ onAdd, onEdit, onContinue }) {
       {valid && days.map(([k, list]) => (
         <section key={k} className="card overflow-hidden" aria-label={fmtDay(k)}>
           <header className="flex items-center justify-between border-b border-slate-200/80 px-5 py-2.5">
-            <h3 className="text-sm font-semibold text-slate-900">{fmtDay(k)}</h3>
+            <div>
+              <h3 className="text-sm font-semibold text-slate-900">{fmtDay(k)}</h3>
+              {scope !== 'team' && <DaySpan list={list} now={now} />}
+            </div>
             <span className="mono text-sm font-semibold text-slate-700">{fmtHM(sum(list))}</span>
           </header>
           <ul className="divide-y divide-slate-200/70">
@@ -144,6 +148,18 @@ export default function HistoryPanel({ onAdd, onEdit, onContinue }) {
         </section>
       ))}
     </section>
+  )
+}
+
+/** Entrada, salida y descanso de la jornada de una persona. */
+function DaySpan({ list, now }) {
+  const [d] = workdays(list, now)
+  if (!d) return null
+  return (
+    <p className="text-xs text-slate-600">
+      <span className="mono-sm">{fmtTime(d.start * 1000)} – {list.some((e) => e.running) ? 'ahora' : fmtTime(d.end * 1000)}</span>
+      {d.pause >= 60 && <> · Descanso: <span className="mono-sm">{fmtHM(d.pause)}</span></>}
+    </p>
   )
 }
 
