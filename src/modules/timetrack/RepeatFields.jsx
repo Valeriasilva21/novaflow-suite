@@ -33,12 +33,16 @@ export default function RepeatFields({ value, onChange, onPlan }) {
   }, [api, version, from, to, datesOk])
 
   const days = useMemo(() => (problem || !busy ? [] : planDays(value, busy)), [value, busy, problem])
-  const chosen = useMemo(() => days.filter((d) => !excluded.has(d.key)).flatMap((d) => d.blocks), [days, excluded])
+  const active = useMemo(() => days.filter((d) => !excluded.has(d.key)), [days, excluded])
+  const chosen = useMemo(() => active.flatMap((d) => d.blocks), [active])
+  const ready = chosen.length > 0 && !active.some((d) => d.invalid)
   useEffect(() => {
-    onPlan(chosen.length ? chosen : null)
-  }, [chosen, onPlan])
+    onPlan(ready ? chosen : null)
+  }, [chosen, ready, onPlan])
 
   const total = chosen.reduce((a, b) => a + (b.end - b.start) / 1000, 0)
+  const setDay = (key, field) => (e) =>
+    onChange({ ...value, byDay: { ...value.byDay, [key]: { ...value.byDay[key], [field]: e.target.value } } })
   const toggleDay = (key) =>
     setExcluded((prev) => {
       const next = new Set(prev)
@@ -77,24 +81,34 @@ export default function RepeatFields({ value, onChange, onPlan }) {
       {days.length > 0 && (
         <div className="rounded-xl border border-slate-200/80">
           <p className="border-b border-slate-200/80 px-3 py-2 text-sm text-slate-700" aria-live="polite">
-            Se crearán <b>{chosen.length} {chosen.length === 1 ? 'registro' : 'registros'}</b> · <b className="mono">{fmtHM(total)}</b>
+            Puedes ajustar el horario de cada día. Se crearán <b>{chosen.length} {chosen.length === 1 ? 'registro' : 'registros'}</b> · <b className="mono">{fmtHM(total)}</b>
           </p>
-          <ul className="max-h-52 divide-y divide-slate-200/70 overflow-y-auto">
-            {days.map((d) => (
-              <li key={d.key} className="px-3 py-2">
-                <label className="flex items-start gap-2.5 text-sm">
-                  <input type="checkbox" className="mt-1" disabled={!d.blocks.length} checked={d.blocks.length > 0 && !excluded.has(d.key)} onChange={() => toggleDay(d.key)} />
-                  <span className="min-w-0 flex-1">
-                    <span className="font-medium text-slate-900">{fmtDay(d.key)}</span>
-                    <span className="mono block text-xs text-slate-600">
-                      {d.blocks.map((b) => `${fmtTime(b.start)} – ${fmtTime(b.end)}`).join(' · ')}
-                    </span>
-                    {d.busy && <span className="block text-xs text-amber-700">{d.blocks.length ? 'Se respetan las horas que ya tienes registradas.' : 'Ya tienes ese horario registrado.'}</span>}
-                    {d.future && <span className="block text-xs text-amber-700">Se omiten las horas que aún no han pasado.</span>}
-                  </span>
-                </label>
-              </li>
-            ))}
+          <ul className="max-h-72 divide-y divide-slate-200/70 overflow-y-auto">
+            {days.map((d) => {
+              const on = !excluded.has(d.key)
+              const name = fmtDay(d.key)
+              const asTyped = d.blocks.length === 1 && fmtTime(d.blocks[0].start) === d.start && fmtTime(d.blocks[0].end) === d.end
+              return (
+                <li key={d.key} className="px-3 py-2">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                    <label className="flex min-w-[150px] flex-1 items-center gap-2.5 text-sm font-medium text-slate-900">
+                      <input type="checkbox" checked={on} onChange={() => toggleDay(d.key)} /> {name}
+                    </label>
+                    <div className="flex items-center gap-1.5">
+                      <input type="time" className="input w-auto px-2 py-1 text-xs" value={d.start} disabled={!on} onChange={setDay(d.key, 'start')} aria-label={`Entrada, ${name}`} />
+                      <span className="text-xs text-slate-500">–</span>
+                      <input type="time" className="input w-auto px-2 py-1 text-xs" value={d.end} disabled={!on} onChange={setDay(d.key, 'end')} aria-label={`Salida, ${name}`} />
+                    </div>
+                  </div>
+                  {on && d.invalid && <p role="alert" className="mt-1 text-xs text-red-700">La salida debe ser posterior a la entrada.</p>}
+                  {on && d.blocks.length > 0 && !asTyped && (
+                    <p className="mono mt-1 text-xs text-slate-600">Se guarda: {d.blocks.map((b) => `${fmtTime(b.start)} – ${fmtTime(b.end)}`).join(' · ')}</p>
+                  )}
+                  {on && d.busy && <p className="mt-0.5 text-xs text-amber-700">{d.blocks.length ? 'Se respetan las horas que ya tienes registradas.' : 'Ya tienes ese horario registrado.'}</p>}
+                  {on && d.future && <p className="mt-0.5 text-xs text-amber-700">Se omiten las horas que aún no han pasado.</p>}
+                </li>
+              )
+            })}
           </ul>
         </div>
       )}

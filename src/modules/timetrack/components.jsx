@@ -182,7 +182,7 @@ export function EntryModal({ open, entry, defaults, onClose }) {
     const ordered = t1 && t2 && t1 < t2
     setRepeat({
       from: d1, to: d2, start: ordered ? t1.slice(0, 5) : '08:00', end: ordered ? t2.slice(0, 5) : '18:00',
-      hasBreak: false, breakStart: '12:00', breakEnd: '13:00', weekends: false,
+      hasBreak: false, breakStart: '12:00', breakEnd: '13:00', weekends: false, byDay: {},
     })
   }
 

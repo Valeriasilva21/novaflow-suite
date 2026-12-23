@@ -72,7 +72,9 @@ const subtract = (blocks, cut) =>
 
 /**
  * Reparte un horario en días: descuenta el descanso y las horas ya registradas
- * (`entries`) y omite lo que aún no ha pasado. Devuelve [{ key, blocks, busy, future }].
+ * (`entries`) y omite lo que aún no ha pasado. `rule.byDay` cambia la entrada o
+ * la salida de un día: { 'AAAA-MM-DD': { start?, end? } }.
+ * Devuelve [{ key, start, end, blocks, busy, future, invalid }].
  */
 export function planDays(rule, entries, now = Date.now()) {
   const at = (key, time) => new Date(`${key}T${time}:00`).getTime()
@@ -81,14 +83,19 @@ export function planDays(rule, entries, now = Date.now()) {
   for (let d = parseDay(rule.from); dayKey(d) <= rule.to; d = addDays(d, 1)) {
     if (!rule.weekends && (d.getDay() === 0 || d.getDay() === 6)) continue
     const key = dayKey(d)
-    let blocks = [{ start: at(key, rule.start), end: at(key, rule.end) }]
+    const { start, end } = { start: rule.start, end: rule.end, ...rule.byDay?.[key] }
+    if (!start || !end || start >= end) {
+      days.push({ key, start, end, blocks: [], busy: false, future: false, invalid: true })
+      continue
+    }
+    let blocks = [{ start: at(key, start), end: at(key, end) }]
     if (rule.hasBreak) blocks = subtract(blocks, { start: at(key, rule.breakStart), end: at(key, rule.breakEnd) })
     const past = blocks.filter((b) => b.end <= now)
     const future = past.length < blocks.length
     const busy = past.some((b) => taken.some((t) => t.start < b.end && t.end > b.start))
     // Restos de menos de un minuto no merecen un registro.
     const free = taken.reduce(subtract, past).filter((b) => b.end - b.start >= 60_000)
-    days.push({ key, blocks: free, busy, future })
+    days.push({ key, start, end, blocks: free, busy, future, invalid: false })
   }
   return days
 }
