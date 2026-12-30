@@ -31,12 +31,12 @@ export default function WeekDedication({ integration, week }) {
   return (
     <div>
       <div className="mb-2 flex items-center justify-between gap-2">
-        <p className="label mb-0">Dedicación registrada esta semana</p>
+        <p className="label mb-0">Horas planificadas esta semana</p>
         <span className="mono text-xs font-semibold text-slate-700">{total} h total</span>
       </div>
 
       {allocs.length === 0 ? (
-        <p className="mb-2 text-xs text-slate-600">Nadie ha registrado horas esta semana. Agrégalas aquí o desde “Mi Semana”.</p>
+        <p className="mb-2 text-xs text-slate-600">Nadie tiene horas planificadas esta semana. Agrégalas aquí o desde “Mi Semana”.</p>
       ) : (
         <ul className="mb-2.5 space-y-1.5">
           {allocs.map((a) => {
@@ -120,7 +120,7 @@ export default function WeekDedication({ integration, week }) {
           </button>
         </div>
       )}
-      <p className="mt-1.5 text-[11px] text-slate-500">Los cambios de horas se guardan al instante.</p>
+      <p className="mt-1.5 text-[11px] text-slate-500">Los cambios se guardan al instante. Las horas ya trabajadas se anotan en Registro de horas.</p>
     </div>
   )
 }

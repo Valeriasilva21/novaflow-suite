@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { CalendarRange, ChevronDown, Pencil, Play, Square } from 'lucide-react'
+import { CalendarRange, ChevronDown, Pencil, Play, Plus, Square } from 'lucide-react'
 import { ProgressBar, SectionCard, Toggle } from '../../core/ui/Primitives'
 import { useTimetrack } from './state'
 import HistoryPanel from './HistoryPanel'
@@ -110,7 +110,7 @@ export default function RegistroView() {
               const pct = a.hours ? (logged / 3600 / a.hours) * 100 : 0
               const isRunning = running?.integration_id === a.integration_id
               return (
-                <li key={a.id} className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-5 py-3 sm:grid-cols-[minmax(0,1fr)_150px_auto] ${isRunning ? 'bg-emerald-500/[0.06]' : ''}`}>
+                <li key={a.id} className={`grid grid-cols-1 items-center gap-2.5 px-5 py-3 md:grid-cols-[minmax(0,1fr)_130px_auto] md:gap-3 ${isRunning ? 'bg-emerald-500/[0.06]' : ''}`}>
                   <div className="min-w-0">
                     <p className="flex items-center gap-2 truncate text-sm font-semibold text-slate-900">
                       <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: projectColor(p?.color) }} aria-hidden="true" />
@@ -122,17 +122,22 @@ export default function RegistroView() {
                     </p>
                     <ProgressBar value={pct} className="mt-1.5 h-1.5" color={pct > 100 ? 'bg-red-500' : 'bg-emerald-500'} />
                   </div>
-                  <p className="mono hidden text-right text-sm sm:block">
+                  <p className="mono text-sm md:text-right">
                     <b className="text-slate-900">{fmtHM(logged)}</b>
                     <span className="text-slate-500"> / {fmtH(a.hours)}</span>
                   </p>
-                  {isRunning ? (
-                    <span className="badge bg-emerald-500/10 text-emerald-700 ring-emerald-500/30">En marcha</span>
-                  ) : (
-                    <button className="btn-secondary px-3 py-1.5 text-xs" onClick={() => startOn(`i:${a.integration_id}`, { description: i?.name })} disabled={!i} aria-label={`Iniciar temporizador en ${i?.name}`}>
-                      <Play className="h-3.5 w-3.5" /> Iniciar
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button className="btn-secondary px-3 py-1.5 text-xs" onClick={() => setModal({ defaults: { work: `i:${a.integration_id}` } })} disabled={!i} aria-label={`Registrar horas en ${i?.name}`}>
+                      <Plus className="h-3.5 w-3.5" /> Registrar horas
                     </button>
-                  )}
+                    {isRunning ? (
+                      <span className="badge justify-center bg-emerald-500/10 text-emerald-700 ring-emerald-500/30">En marcha</span>
+                    ) : (
+                      <button className="btn-secondary px-3 py-1.5 text-xs" onClick={() => startOn(`i:${a.integration_id}`, { description: i?.name })} disabled={!i} aria-label={`Iniciar temporizador en ${i?.name}`}>
+                        <Play className="h-3.5 w-3.5" /> Iniciar
+                      </button>
+                    )}
+                  </div>
                 </li>
               )
             })}
